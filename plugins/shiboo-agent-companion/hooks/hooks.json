@@ -1,17 +1,7 @@
 {
+  "description": "Opens Shiboo Agent Reply for Claude Code completion and permission events.",
   "hooks": {
     "Stop": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/shiboo-claude-hook.mjs"
-          }
-        ]
-      }
-    ],
-    "StopFailure": [
       {
         "matcher": "",
         "hooks": [
