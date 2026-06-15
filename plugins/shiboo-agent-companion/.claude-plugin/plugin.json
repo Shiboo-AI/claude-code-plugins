@@ -1,0 +1,14 @@
+{
+  "name": "shiboo-agent-companion",
+  "displayName": "Shiboo Agent Companion",
+  "description": "Bridge Claude Code idle and permission events to Shiboo Agent Reply.",
+  "version": "0.1.1",
+  "author": {
+    "name": "Shiboo.ai"
+  },
+  "homepage": "https://shiboo.ai",
+  "repository": "https://github.com/Shiboo-AI/claude-code-plugins",
+  "license": "Proprietary",
+  "hooks": "./hooks/hooks.json",
+  "keywords": ["shiboo", "voice", "claude-code", "hooks", "agent-companion"]
+}

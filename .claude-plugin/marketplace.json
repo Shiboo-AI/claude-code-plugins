@@ -1,0 +1,21 @@
+{
+  "name": "shiboo",
+  "owner": {
+    "name": "Shiboo.ai"
+  },
+  "description": "Claude Code plugins for Shiboo.ai.",
+  "plugins": [
+    {
+      "name": "shiboo-agent-companion",
+      "displayName": "Shiboo Agent Companion",
+      "source": "./plugins/shiboo-agent-companion",
+      "description": "Bridge Claude Code events to Shiboo Agent Reply.",
+      "version": "0.1.1",
+      "author": {
+        "name": "Shiboo.ai"
+      },
+      "category": "Productivity",
+      "tags": ["voice", "agent-companion", "hooks"]
+    }
+  ]
+}
