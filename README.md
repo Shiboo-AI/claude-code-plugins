@@ -29,7 +29,9 @@ Shiboo Voice macOS app through local request and response files plus Shiboo
 deep links.
 
 The plugin registers `Stop`, `StopFailure`, `Notification`, and
-`PermissionRequest` hooks.
+`PermissionRequest` hooks. It is **macOS only** (it relies on the `open` command,
+the `shiboo://` URL scheme, and `pgrep`); on other platforms the hooks fail
+closed and exit without affecting Claude Code.
 
 ## Managed Deployment
 
