@@ -87,7 +87,7 @@ async function main() {
   }
 
   if (eventName === "Notification") {
-    debugLog("ignored-notification", { sessionId, status });
+    handleNotification(input, sessionId);
     return;
   }
 
@@ -114,7 +114,7 @@ async function main() {
     return;
   }
 
-  const response = await requestReply(input, status, summary);
+  const response = await requestReply(input, sessionId, status, summary);
   if (!response) {
     debugLog("no-response", { event: eventName, sessionId });
     return;
@@ -144,17 +144,17 @@ async function main() {
   respondToStop(input, response.text);
 }
 
-async function requestReply(input, status, summary) {
+async function requestReply(input, sessionId, status, summary) {
   if (process.env.SHIBOO_AGENT_COMPANION_DEBUG === "1") {
     console.error("[shiboo-agent-companion] creating request");
   }
-  const { requestPath, responsePath } = createRequest(input, status, summary);
+  const { requestPath, responsePath } = createRequest(input, sessionId, status, summary);
   debugLog("request-created", { requestPath, responsePath, status });
-  openDeeplink(requestPath, input, status);
+  openDeeplink(requestPath, sessionId, status);
 
   const deadline = Date.now() + REQUEST_TIMEOUT_MS;
   while (Date.now() < deadline) {
-    const response = readResponse(responsePath, input.session_id);
+    const response = readResponse(responsePath, sessionId);
     if (response) {
       debugLog("response-read", {
         responsePath,
@@ -165,16 +165,15 @@ async function requestReply(input, status, summary) {
     }
     await sleep(POLL_MS);
   }
-  openSessionDeeplink("agent-dismiss", input.session_id, status);
-  writeDismissEvent(input.session_id, status);
+  openSessionDeeplink("agent-dismiss", sessionId, status);
+  writeDismissEvent(sessionId, status);
   return null;
 }
 
-function createRequest(input, status, summary) {
+function createRequest(input, sessionId, status, summary) {
   mkdirSync(REQUEST_DIR, { recursive: true, mode: 0o700 });
   mkdirSync(RESPONSE_DIR, { recursive: true, mode: 0o700 });
 
-  const sessionId = String(input.session_id || "unknown");
   const opaque = `${sanitize(sessionId)}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   const requestPath = join(REQUEST_DIR, `${opaque}.json`);
   const tempRequestPath = join(REQUEST_DIR, `${opaque}.json.tmp`);
@@ -197,6 +196,43 @@ function createRequest(input, status, summary) {
   return { requestPath, responsePath };
 }
 
+// Claude `Notification` hooks cannot block, so they cannot inject a reply the way
+// `Stop`/`PermissionRequest` do. We only surface idle prompts as a non-blocking
+// idle card in Shiboo; permission prompts are handled by the dedicated
+// `PermissionRequest` hook (and Claude often omits `notification_type` for them).
+function handleNotification(input, sessionId) {
+  if (!isIdleNotification(input)) {
+    debugLog("ignored-notification", { sessionId, notificationType: input.notification_type });
+    return;
+  }
+  if (!isShibooRunning()) {
+    debugLog("idle-notification-shiboo-not-running", { sessionId });
+    return;
+  }
+  const summary = summaryForHook(input) || "Claude is idle and waiting for your next instruction.";
+  const { requestPath } = createRequest(input, sessionId, "idle", summary);
+  openDeeplink(requestPath, sessionId, "idle");
+  debugLog("idle-notification-surfaced", { sessionId });
+}
+
+function isIdleNotification(input) {
+  if (input.notification_type === "idle_prompt") {
+    return true;
+  }
+  if (input.notification_type) {
+    return false;
+  }
+  // `notification_type` is frequently missing (anthropics/claude-code#11964), so
+  // fall back to the message text. Stay conservative: only treat it as idle when
+  // the message looks like an idle prompt and shows no sign of being a permission
+  // prompt (which the dedicated PermissionRequest hook already handles). This
+  // avoids surfacing a duplicate idle card next to the permission prompt.
+  const message = String(input.message || "").toLowerCase();
+  const looksIdle = /waiting for your (next |)input|waiting for your next/.test(message);
+  const looksPermission = /\b(permission|approve|allow|tool use|run )\b/.test(message);
+  return looksIdle && !looksPermission;
+}
+
 function isShibooRunning() {
   if (process.env.SHIBOO_AGENT_COMPANION_ASSUME_RUNNING === "1") {
     return true;
@@ -212,7 +248,7 @@ function isShibooRunning() {
   }
 }
 
-function openDeeplink(requestPath, input, status) {
+function openDeeplink(requestPath, sessionId, status) {
   if (process.env.SHIBOO_AGENT_COMPANION_NO_OPEN === "1") {
     debugLog("deeplink-skipped", { requestPath, status });
     return;
@@ -220,7 +256,7 @@ function openDeeplink(requestPath, input, status) {
   const url =
     `shiboo://agent-update?agent=${encodeURIComponent(AGENT)}` +
     `&status=${encodeURIComponent(status)}` +
-    `&sessionId=${encodeURIComponent(String(input.session_id || "unknown"))}` +
+    `&sessionId=${encodeURIComponent(sessionId)}` +
     `&request=${encodeURIComponent(requestPath)}`;
   const result = spawnSync("open", [url], { stdio: "ignore" });
   debugLog("deeplink-opened", {
